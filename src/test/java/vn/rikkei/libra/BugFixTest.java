@@ -90,4 +90,25 @@ class BugFixTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("NO_COPY_AVAILABLE"));
     }
+
+    @Test
+    void b3_traSachTangAvailableCopiesLen1() throws Exception {
+        LocalDate today = LocalDate.now();
+        mvc.perform(post("/api/loans/4/return"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookId").value(6))
+                .andExpect(jsonPath("$.returnedAt").value(today.toString()));
+
+        mvc.perform(get("/api/books/6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableCopies").value(1));
+
+        mvc.perform(post("/api/loans/4/return"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("ALREADY_RETURNED"));
+
+        mvc.perform(post("/api/loans/9999/return"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("NOT_FOUND"));
+    }
 }
