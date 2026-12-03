@@ -1,11 +1,14 @@
 package vn.rikkei.libra.loan;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.rikkei.libra.book.Book;
 import vn.rikkei.libra.book.BookRepository;
+import vn.rikkei.libra.common.BadRequestException;
 import vn.rikkei.libra.common.BusinessException;
 import vn.rikkei.libra.common.ResourceNotFoundException;
 
@@ -73,5 +76,28 @@ public class LoanService {
         loan.setDueDate(loan.getDueDate().plusDays(RENEW_DAYS));
         loan.setRenewCount(renewCount + 1);
         return LoanResponse.from(loan);
+    }
+
+    /** Tra cứu danh sách lượt mượn của một bạn đọc, có lọc theo status nếu truyền. */
+    @Transactional(readOnly = true)
+    public List<ReaderLoanResponse> getReaderLoans(String email, String statusParam) {
+        LoanStatus filter = parseStatusFilter(statusParam);
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
+        return loanRepository.findByReaderEmailOrderByDueDateAscIdAsc(normalizedEmail).stream()
+                .map(loan -> ReaderLoanResponse.from(loan, today))
+                .filter(item -> filter == null || item.status() == filter)
+                .toList();
+    }
+
+    private LoanStatus parseStatusFilter(String statusParam) {
+        if (statusParam == null || statusParam.isBlank()) {
+            return null;
+        }
+        try {
+            return LoanStatus.valueOf(statusParam.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("status chỉ nhận ACTIVE, OVERDUE hoặc RETURNED");
+        }
     }
 }
